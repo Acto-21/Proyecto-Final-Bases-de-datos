@@ -3,68 +3,537 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Torneos</title>
+<title>Plataforma de Torneos</title>
 <style>
-  body{font-family:system-ui,sans-serif;margin:0;background:#f4f6fb;color:#1c2333}
-  header{background:#1f3a8a;color:#fff;padding:1rem 2rem;display:flex;justify-content:space-between;align-items:center}
-  header a{color:#fde68a}
-  main{padding:1.5rem 2rem}
-  table{border-collapse:collapse;width:100%;background:#fff;border-radius:8px;overflow:hidden}
-  th,td{padding:.5rem .75rem;border-bottom:1px solid #e5e7eb;text-align:left;font-size:.9rem}
-  th{background:#e0e7ff}
-  tr.fila{cursor:pointer} tr.fila:hover{background:#eef2ff}
-  .badge{padding:.1rem .5rem;border-radius:999px;font-size:.75rem;color:#fff}
-  .ABIERTO{background:#059669}.EN_CURSO{background:#d97706}.FINALIZADO{background:#4b5563}
-  .llaves{display:flex;gap:1.5rem;overflow-x:auto;padding:1rem 0}
-  .ronda{min-width:230px}
-  .ronda h3{margin:.2rem 0 .6rem;font-size:.95rem;text-align:center}
-  .partido{background:#fff;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:.8rem;padding:.4rem .6rem;font-size:.85rem}
-  .linea{display:flex;justify-content:space-between;padding:.15rem 0}
-  .gana{font-weight:700;color:#047857}
+  *{box-sizing:border-box}
+  body{font-family:system-ui,Segoe UI,sans-serif;margin:0;background:#f1f4fb;color:#1c2333}
+  [hidden]{display:none!important}
+  h1,h2,h3,h4{margin:.3rem 0}
+  button,input,select{font:inherit}
+  input,select{padding:.45rem .6rem;border:1px solid #c7cfe0;border-radius:6px;background:#fff;min-width:0}
+  small,.nota{color:#64748b}
   .vacio{color:#94a3b8;font-style:italic}
-  h2{margin-top:2rem}
+
+  /* botones */
+  .btn{background:#1f3a8a;color:#fff;border:0;border-radius:6px;padding:.5rem .9rem;cursor:pointer}
+  .btn:hover{filter:brightness(1.15)} .btn:disabled{background:#9ca3af;cursor:not-allowed;filter:none}
+  .btn.peq{padding:.2rem .55rem;font-size:.8rem}
+  .btn.verde{background:#059669} .btn.rojo{background:#dc2626} .btn.gris{background:#64748b}
+
+  /* autenticación */
+  #auth{min-height:100vh;display:flex;align-items:center;justify-content:center;
+        background:linear-gradient(135deg,#1f3a8a,#4f46e5)}
+  .login{background:#fff;border-radius:14px;padding:2rem;width:min(420px,92vw);box-shadow:0 10px 40px #0004}
+  .login h1{text-align:center}
+  .login form{display:flex;flex-direction:column;gap:.7rem;margin-top:1rem}
+  .login .tabs{display:flex;gap:.5rem;margin-top:1rem}
+  .login .tabs button{flex:1;padding:.5rem;border:0;background:#e0e7ff;border-radius:6px;cursor:pointer}
+  .login .tabs button.act{background:#1f3a8a;color:#fff}
+
+  /* app */
+  header{background:#1f3a8a;color:#fff;padding:.6rem 1.2rem;display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+  header h1{font-size:1.2rem;margin-right:auto}
+  #nav{display:flex;gap:.3rem;flex-wrap:wrap}
+  #nav button{background:#3b55b8;color:#fff;border:0;border-radius:6px;padding:.4rem .7rem;cursor:pointer}
+  #nav button.act{background:#fde68a;color:#1f2937;font-weight:600}
+  #quien{font-size:.9rem}
+  main{padding:1.2rem;max-width:1250px;margin:auto}
+
+  /* contenido */
+  .tarjeta{background:#fff;border-radius:10px;padding:1rem 1.2rem;margin-bottom:1rem;box-shadow:0 1px 4px #0001}
+  .cab{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+  .barra{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin:.5rem 0}
+  .tabla-wrap{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;background:#fff;border-radius:8px;overflow:hidden}
+  th,td{padding:.45rem .7rem;border-bottom:1px solid #e5e7eb;text-align:left;font-size:.88rem;vertical-align:middle}
+  th{background:#e0e7ff}
+  .badge{padding:.1rem .55rem;border-radius:999px;font-size:.72rem;color:#fff;white-space:nowrap}
+  .ABIERTO{background:#059669}.EN_CURSO{background:#d97706}.FINALIZADO{background:#4b5563}
+  .ACTIVO{background:#2563eb}.ELIMINADO{background:#dc2626}.CAMPEON{background:#ca8a04}
+  .prog{width:90px;height:7px;background:#e5e7eb;border-radius:5px;overflow:hidden;margin-top:3px}
+  .prog i{display:block;height:100%;background:#059669}
+  .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.8rem;align-items:end}
+  .form label{display:flex;flex-direction:column;gap:.25rem;font-size:.85rem;font-weight:600}
+  .campeon{font-size:1.1rem;font-weight:700;color:#a16207}
+  .subtabs{display:flex;gap:.4rem;margin:.5rem 0;flex-wrap:wrap}
+  .subtabs button{border:0;background:#e0e7ff;border-radius:6px;padding:.4rem .8rem;cursor:pointer}
+  .subtabs button.act{background:#1f3a8a;color:#fff}
+  .grid-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1rem}
+  .caja{border:1px dashed #94a3b8;border-radius:8px;padding:.8rem;margin:.5rem 0;display:flex;flex-direction:column;gap:.5rem}
+
+  /* llaves */
+  .llaves{display:flex;gap:1.2rem;overflow-x:auto;padding:.5rem 0 1rem}
+  .ronda{min-width:250px}
+  .ronda h3{text-align:center;font-size:.95rem;padding:.3rem;border-radius:6px;background:#e0e7ff}
+  .ronda.actual h3{background:#fde68a}
+  .partido{background:#fff;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:.8rem;padding:.4rem .6rem;font-size:.85rem}
+  .linea{display:flex;justify-content:space-between;gap:.5rem;padding:.15rem 0}
+  .gana{font-weight:700;color:#047857}
+  .avanza{font-size:.78rem;color:#047857;margin-top:.2rem}
+  .res{display:flex;gap:.3rem;align-items:center;margin-top:.4rem}
+  .res input{width:56px;padding:.25rem}
+
+  /* toast */
+  #toast{position:fixed;right:1rem;bottom:1rem;padding:.7rem 1rem;border-radius:8px;color:#fff;display:none;
+         max-width:420px;z-index:50;box-shadow:0 4px 14px #0004}
+  #toast.ok{background:#059669}#toast.err{background:#dc2626}
+  pre{background:#0f172a;color:#e2e8f0;padding:.7rem;border-radius:8px;overflow:auto;min-height:2.5rem;font-size:.82rem}
 </style>
 </head>
 <body>
-<header><h1>🏆 Plataforma de Torneos</h1><a href="/docs">Swagger /docs →</a></header>
-<main>
-  <h2>Torneos</h2>
-  <table id="tabla"></table>
-  <div id="detalle"></div>
-</main>
+<div id="toast"></div>
+
+<!-- ===================== PANTALLA DE INICIO: LOGIN / REGISTRO ===================== -->
+<section id="auth">
+  <div class="login">
+    <h1>🏆 Plataforma de Torneos</h1>
+    <p class="nota" style="text-align:center">Inicia sesión o crea tu cuenta</p>
+    <div class="tabs">
+      <button id="t-login" class="act" onclick="mostrarAuth('login')">Iniciar sesión</button>
+      <button id="t-reg" onclick="mostrarAuth('reg')">Registrarme</button>
+    </div>
+    <form id="f-login" onsubmit="login(event)">
+      <input id="l-id" placeholder="Correo o usuario" required autocomplete="username">
+      <input id="l-pw" type="password" placeholder="Contraseña" required autocomplete="current-password">
+      <button class="btn">Entrar</button>
+      <small>Demo: <b>jugador1</b> / <b>Clave1#</b></small>
+    </form>
+    <form id="f-reg" onsubmit="registro(event)" hidden>
+      <input id="r-nombre" placeholder="Nombre completo" required minlength="2">
+      <input id="r-user" placeholder="Usuario (3-30: letras, números . _ -)" required pattern="[A-Za-z0-9_.\-]{3,30}">
+      <input id="r-email" type="email" placeholder="Correo" required>
+      <input id="r-pw" type="password" placeholder="Contraseña (mín. 6)" required minlength="6" autocomplete="new-password">
+      <button class="btn verde">Crear cuenta</button>
+    </form>
+    <p style="text-align:center"><small><a href="/docs">Documentación API (Swagger)</a></small></p>
+  </div>
+</section>
+
+<!-- ===================== APLICACIÓN ===================== -->
+<section id="app" hidden>
+  <header>
+    <h1>🏆 Torneos</h1>
+    <nav id="nav"></nav>
+    <div id="quien"></div>
+    <button class="btn rojo peq" onclick="logout()">Cerrar sesión</button>
+  </header>
+  <main id="vista"></main>
+</section>
+
 <script>
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const get = async u => (await fetch(u)).json();
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-async function cargarLista() {
-  const ts = await get("/torneos");
-  document.getElementById("tabla").innerHTML =
-    "<tr><th>ID</th><th>Torneo</th><th>Deporte</th><th>Modalidad</th><th>Inscritos</th><th>Estado</th><th>Campeón</th></tr>" +
-    ts.map(t => `<tr class="fila" onclick="ver(${t.id_torneo})">
-      <td>${t.id_torneo}</td><td>${esc(t.nombre)}</td><td>${esc(t.deporte)}</td><td>${t.modalidad}</td>
-      <td>${t.inscritos}/${t.max_participantes}</td>
-      <td><span class="badge ${t.estado}">${t.estado}</span></td><td>${esc(t.campeon) || "—"}</td></tr>`).join("");
+let token = localStorage.getItem("token");
+let user = null;
+let tabActual = "explorar";
+let subActual = "llaves";
+
+/* ---------------------------------------------------------------- utilidades */
+function toast(msg, ok = true) {
+  const t = $("#toast");
+  t.textContent = msg; t.className = ok ? "ok" : "err"; t.style.display = "block";
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 4500);
+}
+function msgError(d) {
+  if (!d) return "Error desconocido";
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) return d.map(x => (x.loc || []).slice(1).join(".") + ": " + x.msg).join(" | ");
+  return JSON.stringify(d);
+}
+async function api(method, url, body) {
+  const h = {"Content-Type": "application/json"};
+  if (token) h.Authorization = "Bearer " + token;
+  const r = await fetch(url, {method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined});
+  let data = null;
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok) {
+    if ((r.status === 401 || r.status === 403) && token && url !== "/auth/login") {
+      logout(); throw new Error("Tu sesión expiró. Inicia sesión de nuevo.");
+    }
+    throw new Error(msgError(data && data.detail));
+  }
+  return data;
+}
+const badge = e => `<span class="badge ${esc(e)}">${esc(String(e).replace("_", " "))}</span>`;
+const progreso = t => `${t.inscritos}/${t.max_participantes}<div class="prog"><i style="width:${100 * t.inscritos / t.max_participantes}%"></i></div>`;
+const modTxt = t => t.modalidad === "EQUIPO" ? "Por equipos" : "Individual";
+
+/* ---------------------------------------------------------------- autenticación */
+function mostrarAuth(modo) {
+  $("#f-login").hidden = modo !== "login"; $("#f-reg").hidden = modo !== "reg";
+  $("#t-login").className = modo === "login" ? "act" : ""; $("#t-reg").className = modo === "reg" ? "act" : "";
+}
+async function login(e) {
+  e.preventDefault();
+  try {
+    const r = await api("POST", "/auth/login", {identificador: $("#l-id").value, password: $("#l-pw").value});
+    await entrar(r.access_token);
+  } catch (err) { toast(err.message, false); }
+}
+async function registro(e) {
+  e.preventDefault();
+  try {
+    const r = await api("POST", "/auth/registro", {
+      nombre: $("#r-nombre").value, username: $("#r-user").value,
+      email: $("#r-email").value, password: $("#r-pw").value});
+    toast("Cuenta creada. ¡Bienvenido!");
+    await entrar(r.access_token);
+  } catch (err) { toast(err.message, false); }
+}
+async function entrar(t) {
+  token = t; localStorage.setItem("token", t);
+  user = await api("GET", "/auth/me");
+  $("#auth").hidden = true; $("#app").hidden = false;
+  pintarQuien(); irA("explorar");
+}
+function pintarQuien() { $("#quien").innerHTML = `👤 <b>${esc(user.nombre)}</b> <small style="color:#cbd5e1">@${esc(user.username)}</small>`; }
+function logout() {
+  token = null; user = null; localStorage.removeItem("token");
+  $("#app").hidden = true; $("#auth").hidden = false; $("#l-pw").value = "";
 }
 
-function linea(nombre, pts, gano) {
-  return `<div class="linea ${gano ? "gana" : ""}"><span class="${nombre ? "" : "vacio"}">${esc(nombre) || "por definir"}</span><span>${pts ?? ""}</span></div>`;
+/* ---------------------------------------------------------------- navegación */
+const NAV = [["explorar","🔎 Explorar torneos"],["crear","➕ Crear torneo"],["mis","📋 Mis torneos"],
+             ["usuarios","👥 Usuarios"],["funciones","ƒ Funciones SQL"],["auditoria","🧾 Auditoría"]];
+function irA(t) {
+  tabActual = t;
+  $("#nav").innerHTML = NAV.map(([k, l]) => `<button class="${k === t ? "act" : ""}" onclick="irA('${k}')">${l}</button>`).join("");
+  const f = {explorar: tabExplorar, crear: tabCrear, mis: tabMis, usuarios: tabUsuarios, funciones: tabFunciones, auditoria: tabAuditoria}[t];
+  f().catch(e => toast(e.message, false));
 }
 
-async function ver(id) {
-  const [l, p] = await Promise.all([get(`/torneos/${id}/llaves`), get(`/torneos/${id}/posiciones`)]);
-  let h = `<h2>${esc(l.torneo.nombre)} · ${esc(l.torneo.deporte)} <span class="badge ${l.torneo.estado}">${l.torneo.estado}</span></h2>`;
-  if (!l.rondas.length) h += "<p>El torneo aún no inicia: no hay llaves todavía.</p>";
-  h += '<div class="llaves">' + l.rondas.map(r => `<div class="ronda"><h3>${esc(r.fase)}</h3>` +
-    r.enfrentamientos.map(e => `<div class="partido">
-      ${linea(e.participante1, e.puntos1, e.id_ganador && e.id_ganador === e.id_part1)}
-      ${linea(e.participante2, e.puntos2, e.id_ganador && e.id_ganador === e.id_part2)}
-      <small>#${e.id_enfrentamiento} · ${e.estado}</small></div>`).join("") + "</div>").join("") + "</div>";
-  h += "<h2>Posiciones</h2><table><tr><th>Participante</th><th>Puntos</th><th>V</th><th>D</th><th>Ronda alcanzada</th><th>Estado</th></tr>" +
-    p.map(x => `<tr><td>${esc(x.nombre)}</td><td>${x.puntos_acumulados}</td><td>${x.victorias}</td><td>${x.derrotas}</td><td>${x.ronda_alcanzada}</td><td>${x.estado}</td></tr>`).join("") + "</table>";
-  document.getElementById("detalle").innerHTML = h;
-  document.getElementById("detalle").scrollIntoView({behavior: "smooth"});
+/* ---------------------------------------------------------------- explorar */
+function tablaTorneos(ts) {
+  if (!ts.length) return "<p class='vacio'>No hay torneos con ese filtro.</p>";
+  return `<div class="tabla-wrap"><table><tr><th>ID</th><th>Torneo</th><th>Deporte</th><th>Modalidad</th><th>Inscritos</th>
+    <th>Estado</th><th>Fase actual</th><th>Creador</th><th>Campeón</th><th></th></tr>` +
+    ts.map(t => `<tr><td>${t.id_torneo}</td><td>${esc(t.nombre)}</td><td>${esc(t.deporte)}</td><td>${modTxt(t)}</td>
+      <td>${progreso(t)}</td><td>${badge(t.estado)}</td><td>${esc(t.ronda_actual)}</td><td>${esc(t.creador)}</td>
+      <td>${esc(t.campeon) || "—"}</td><td><button class="btn peq" onclick="verTorneo(${t.id_torneo})">Ver</button></td></tr>`).join("") +
+    "</table></div>";
 }
-cargarLista();
+async function tabExplorar() {
+  $("#vista").innerHTML = `<h2>Explorar torneos</h2>
+    <div class="barra"><select id="f-estado" onchange="cargarExplorar()">
+      <option value="ABIERTO">Abiertos (puedes inscribirte)</option><option value="EN_CURSO">En curso</option>
+      <option value="FINALIZADO">Finalizados</option><option value="">Todos</option></select>
+      <input id="f-q" placeholder="Buscar por nombre o deporte..." oninput="cargarExplorar()" style="min-width:240px"></div>
+    <div id="lista"></div>`;
+  await cargarExplorar();
+}
+async function cargarExplorar() {
+  try {
+    const ts = await api("GET", "/torneos?" + new URLSearchParams({estado: $("#f-estado").value, q: $("#f-q").value}));
+    $("#lista").innerHTML = tablaTorneos(ts);
+  } catch (e) { toast(e.message, false); }
+}
+
+/* ---------------------------------------------------------------- crear torneo */
+async function tabCrear() {
+  const deps = await api("GET", "/deportes");
+  $("#vista").innerHTML = `<h2>Crear torneo</h2><div class="tarjeta">
+    <form class="form" onsubmit="crearTorneo(event)">
+      <label>Nombre del torneo<input id="c-nombre" required minlength="3"></label>
+      <label>Deporte o competencia<input id="c-deporte" required list="deportes" placeholder="Fútbol, Ajedrez, Debate...">
+        <datalist id="deportes">${deps.map(d => `<option value="${esc(d.nombre)}">`).join("")}</datalist></label>
+      <label>Modalidad<select id="c-mod" onchange="$('#l-int').hidden = this.value !== 'EQUIPO'">
+        <option value="INDIVIDUAL">Individual</option><option value="EQUIPO">Por equipos</option></select></label>
+      <label>Cupos (participantes o equipos)<select id="c-max"><option>8</option><option>16</option><option>32</option></select></label>
+      <label id="l-int" hidden>Integrantes máximos por equipo<input id="c-int" type="number" min="2" max="15" value="5"></label>
+      <label>Puntos por victoria<input id="c-pv" type="number" min="0" value="3"></label>
+      <label>Puntos por empate / participación<input id="c-pe" type="number" min="0" value="1"></label>
+      <label>Criterio de desempate<select id="c-crit">
+        <option value="SORTEO">Sorteo</option><option value="PUNTOS_ACUMULADOS">Puntos acumulados</option>
+        <option value="SEMILLA">Mejor semilla</option></select></label>
+      <button class="btn verde">Crear torneo</button>
+    </form>
+    <p class="nota">Quedarás registrado automáticamente como creador/administrador del torneo.</p></div>`;
+}
+async function crearTorneo(e) {
+  e.preventDefault();
+  try {
+    const r = await api("POST", "/torneos", {
+      nombre: $("#c-nombre").value, deporte: $("#c-deporte").value, modalidad: $("#c-mod").value,
+      max_participantes: +$("#c-max").value, max_integrantes: +$("#c-int").value || 1,
+      puntos_victoria: +$("#c-pv").value, puntos_empate: +$("#c-pe").value, criterio_desempate: $("#c-crit").value});
+    toast("Torneo creado"); verTorneo(r.id_torneo);
+  } catch (err) { toast(err.message, false); }
+}
+
+/* ---------------------------------------------------------------- mis torneos */
+async function tabMis() {
+  const ts = await api("GET", "/mis-torneos");
+  $("#vista").innerHTML = `<h2>Mis torneos</h2>` + (ts.length ? `<div class="grid-cards">` + ts.map(t => {
+    const rol = [t.soy_creador ? "👑 Creador" : "", t.mi_participante ? "🎽 " + esc(t.mi_participante) : ""].filter(Boolean).join(" · ");
+    const mi = t.mi_estado ? badge(t.mi_estado) : "";
+    return `<div class="tarjeta"><div class="cab"><h3>${esc(t.nombre)}</h3>${badge(t.estado)}</div>
+      <p>${esc(t.deporte)} · ${modTxt(t)}</p>
+      <p>📍 Fase: <b>${esc(t.ronda_actual)}</b></p>
+      <p>Inscritos: ${progreso(t)}</p>
+      ${t.campeon ? `<p class="campeon">🏆 Campeón: ${esc(t.campeon)}</p>` : ""}
+      <p>${rol} ${mi}</p>
+      <button class="btn" onclick="verTorneo(${t.id_torneo})">Ver detalle y enfrentamientos</button></div>`;
+  }).join("") + "</div>" : "<p class='vacio'>Aún no has creado ni te has unido a ningún torneo.</p>");
+}
+
+/* ---------------------------------------------------------------- detalle de torneo */
+function bloqueAcciones(t, me) {
+  const abierto = t.estado === "ABIERTO";
+  let h = "";
+  if (abierto && !me.inscrito) {
+    if (t.modalidad === "INDIVIDUAL") {
+      h += `<button class="btn" onclick="unirse(${t.id_torneo})" ${t.inscritos >= t.max_participantes ? "disabled" : ""}>Unirme al torneo</button> `;
+    } else {
+      h += `<div class="caja"><h4>Crear mi equipo e inscribirlo</h4>
+        <input id="eq-nombre" placeholder="Nombre del equipo">
+        <input id="eq-int" placeholder="Integrantes: usuario o correo, separados por coma (opcional)">
+        <small>Máximo ${t.max_integrantes} integrantes contándote. También puedes unirte a un equipo existente abajo.</small>
+        <button class="btn" onclick="crearEquipo(${t.id_torneo})" ${t.inscritos >= t.max_participantes ? "disabled" : ""}>Inscribir equipo</button></div>`;
+    }
+  }
+  if (abierto && me.inscrito) {
+    if (t.modalidad === "INDIVIDUAL") h += `<button class="btn rojo" onclick="retirarse(${t.id_torneo})">Retirarme del torneo</button> `;
+    else if (me.soy_capitan) h += `<button class="btn rojo" onclick="retirarse(${t.id_torneo})">Disolver mi equipo</button> `;
+  }
+  if (me.soy_creador) {
+    const faltan = t.max_participantes - t.inscritos;
+    if (abierto) {
+      h += `<div class="caja"><h4>👑 Administración del torneo</h4>
+        <div class="barra"><button class="btn verde" onclick="iniciar(${t.id_torneo})" ${faltan > 0 ? "disabled" : ""}>▶ Iniciar torneo</button>
+        ${faltan > 0 ? `<small>Faltan ${faltan} inscritos para habilitar el inicio (${t.inscritos}/${t.max_participantes}).</small>` : "<small>Cupo completo: ya puedes iniciar.</small>"}</div>
+        <div class="barra"><input id="t-nombre" value="${esc(t.nombre)}"><button class="btn gris peq" onclick="renombrarTorneo(${t.id_torneo})">Renombrar</button>
+        <button class="btn rojo peq" onclick="eliminarTorneo(${t.id_torneo})">Eliminar torneo</button></div></div>`;
+    } else if (t.estado === "EN_CURSO") {
+      h += `<p class="nota">👑 Eres el creador: registra los resultados en la pestaña <b>Llaves</b>.</p>`;
+    }
+  }
+  return h;
+}
+
+async function verTorneo(id, sub) {
+  try {
+    const [t, me] = await Promise.all([api("GET", `/torneos/${id}`), api("GET", `/torneos/${id}/mi-estado`)]);
+    subActual = sub || (t.estado === "ABIERTO" ? "participantes" : "llaves");
+    let mi = "No participas en este torneo.";
+    if (me.inscrito) {
+      const s = me.participante.estado;
+      mi = t.estado === "ABIERTO" ? `Estás inscrito como <b>${esc(me.participante.nombre)}</b>.`
+        : s === "CAMPEON" ? `🏆 <b>${esc(me.participante.nombre)}</b> es el campeón.`
+        : s === "ELIMINADO" ? `❌ <b>${esc(me.participante.nombre)}</b> fue eliminado.`
+        : `✅ <b>${esc(me.participante.nombre)}</b> sigue activo en la competencia.`;
+    }
+    $("#vista").innerHTML = `
+      <button class="btn gris peq" onclick="irA(tabActual)">← Volver</button>
+      <div class="tarjeta" style="margin-top:.6rem">
+        <div class="cab"><h2>${esc(t.nombre)}</h2>${badge(t.estado)}</div>
+        <p>${esc(t.deporte)} · ${modTxt(t)} · Creador: <b>${esc(t.creador)}</b>${me.soy_creador ? " (tú)" : ""}</p>
+        <p>Reglas: victoria <b>${t.puntos_victoria}</b> pts · empate <b>${t.puntos_empate}</b> pts · desempate <b>${esc(t.criterio_desempate)}</b> · cupos <b>${t.max_participantes}</b>
+          ${t.modalidad === "EQUIPO" ? ` · máx. <b>${t.max_integrantes}</b> por equipo` : ""}</p>
+        <p>Inscritos: ${progreso(t)}</p>
+        <p>📍 Fase actual: <b>${esc(t.ronda_actual)}</b></p>
+        ${t.campeon ? `<p class="campeon">🏆 Campeón: ${esc(t.campeon)}</p>` : ""}
+        <p>${mi}</p>
+        <div>${bloqueAcciones(t, me)}</div>
+      </div>
+      <div class="subtabs">${[["llaves","🧩 Llaves y resultados"],["posiciones","📊 Posiciones"],["participantes","👥 Participantes y equipos"],["bitacora","🧾 Auditoría"]]
+        .map(([k, l]) => `<button class="${k === subActual ? "act" : ""}" onclick="verTorneo(${id},'${k}')">${l}</button>`).join("")}</div>
+      <div id="sub"><p class="vacio">Cargando...</p></div>`;
+    const f = {llaves: subLlaves, posiciones: subPosiciones, participantes: subParticipantes, bitacora: subBitacora}[subActual];
+    $("#sub").innerHTML = await f(t, me);
+  } catch (e) { toast(e.message, false); }
+}
+
+async function subLlaves(t, me) {
+  const l = await api("GET", `/torneos/${t.id_torneo}/llaves`);
+  if (!l.rondas.length) return "<p class='vacio'>El cuadro se genera cuando el creador inicia el torneo.</p>";
+  return `<div class="llaves">` + l.rondas.map(r => `<div class="ronda ${r.fase === t.ronda_actual ? "actual" : ""}">
+    <h3>${esc(r.fase)}${r.fase === t.ronda_actual ? " ← actual" : ""}</h3>` +
+    r.enfrentamientos.map(e => {
+      const puede = me.soy_creador && t.estado === "EN_CURSO" && e.estado === "PENDIENTE" && e.id_part1 && e.id_part2;
+      const linea = (n, p, g) => `<div class="linea ${g ? "gana" : ""}"><span class="${n ? "" : "vacio"}">${esc(n) || "por definir"}</span><b>${p ?? ""}</b></div>`;
+      return `<div class="partido">
+        ${linea(e.participante1, e.puntos1, e.id_ganador && e.id_ganador === e.id_part1)}
+        ${linea(e.participante2, e.puntos2, e.id_ganador && e.id_ganador === e.id_part2)}
+        ${e.ganador ? `<div class="avanza">${r.numero === l.rondas.length ? "🏆 Campeón" : "➜ Avanza"}: ${esc(e.ganador)}</div>` : ""}
+        <small>#${e.id_enfrentamiento} · ${e.estado}</small>
+        ${puede ? `<div class="res"><input type="number" min="0" value="0" id="r1-${e.id_enfrentamiento}"><span>-</span>
+          <input type="number" min="0" value="0" id="r2-${e.id_enfrentamiento}">
+          <button class="btn peq verde" onclick="resultado(${e.id_enfrentamiento},${t.id_torneo})">Registrar</button></div>` : ""}
+      </div>`;
+    }).join("") + `</div>`).join("") + `</div>`;
+}
+
+async function subPosiciones(t) {
+  const p = await api("GET", `/torneos/${t.id_torneo}/posiciones`);
+  if (!p.length) return "<p class='vacio'>Sin participantes todavía.</p>";
+  return `<div class="tabla-wrap"><table><tr><th>#</th><th>Participante</th><th>Tipo</th><th>Puntos</th><th>Victorias</th><th>Derrotas</th><th>Ronda alcanzada</th><th>Estado</th></tr>` +
+    p.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.nombre)}</td><td>${x.tipo}</td><td><b>${x.puntos_acumulados}</b></td>
+    <td>${x.victorias}</td><td>${x.derrotas}</td><td>${x.ronda_alcanzada || "—"}</td><td>${badge(x.estado)}</td></tr>`).join("") + "</table></div>";
+}
+
+function cardEquipo(t, me, e) {
+  const abierto = t.estado === "ABIERTO";
+  const cap = e.id_capitan === user.id_usuario;
+  const cupo = e.integrantes < t.max_integrantes;
+  return `<div class="tarjeta"><div class="cab"><h4>${esc(e.nombre)}</h4>
+    <small>${e.integrantes}/${t.max_integrantes} integrantes · capitán ${esc(e.capitan)}</small></div>
+    <ul>${e.miembros.map(m => {
+      const yo = m.id_usuario === user.id_usuario;
+      const puedeQuitar = abierto && m.id_usuario !== e.id_capitan && (cap || yo);
+      return `<li>${esc(m.nombre)} <small>@${esc(m.username)}</small>${m.id_usuario === e.id_capitan ? " 👑" : ""}
+        ${puedeQuitar ? `<button class="btn peq rojo" onclick="quitarMiembro(${e.id_equipo},${m.id_usuario},${t.id_torneo})">${yo ? "Salir del equipo" : "Quitar"}</button>` : ""}</li>`;
+    }).join("")}</ul>
+    ${abierto && !me.inscrito && cupo ? `<button class="btn" onclick="unirseEquipo(${e.id_equipo},${t.id_torneo})">Unirme a este equipo</button>` : ""}
+    ${abierto && cap ? `<div class="barra">
+      ${cupo ? `<input id="am-${e.id_equipo}" placeholder="usuario o correo"><button class="btn peq" onclick="agregarMiembro(${e.id_equipo},${t.id_torneo})">Agregar integrante</button>` : "<small>Equipo completo</small>"}
+      <input id="rn-${e.id_equipo}" value="${esc(e.nombre)}"><button class="btn peq gris" onclick="renombrarEquipo(${e.id_equipo},${t.id_torneo})">Renombrar</button>
+      <button class="btn peq rojo" onclick="retirarse(${t.id_torneo})">Disolver equipo</button></div>` : ""}</div>`;
+}
+
+async function subParticipantes(t, me) {
+  const [ps, eqs] = await Promise.all([api("GET", `/torneos/${t.id_torneo}/participantes`), api("GET", `/torneos/${t.id_torneo}/equipos`)]);
+  let h = "";
+  if (t.modalidad === "EQUIPO") {
+    h += `<h3>Equipos</h3>` + (eqs.length ? `<div class="grid-cards">${eqs.map(e => cardEquipo(t, me, e)).join("")}</div>` : "<p class='vacio'>Aún no hay equipos inscritos.</p>");
+  }
+  h += `<h3>Participantes (${ps.length}/${t.max_participantes})</h3>`;
+  h += ps.length ? `<div class="tabla-wrap"><table><tr><th>ID</th><th>Nombre</th><th>Tipo</th><th>Semilla</th><th>Puntos</th><th>Estado</th></tr>` +
+    ps.map(p => `<tr><td>${p.id_participante}</td><td>${esc(p.nombre)}</td><td>${p.tipo}</td><td>${p.semilla ?? "—"}</td><td>${p.puntos_acumulados}</td><td>${badge(p.estado)}</td></tr>`).join("") + "</table></div>"
+    : "<p class='vacio'>Nadie se ha inscrito todavía.</p>";
+  return h;
+}
+
+async function subBitacora(t) {
+  const b = await api("GET", `/torneos/${t.id_torneo}/bitacora`);
+  return tablaBitacora(b);
+}
+function tablaBitacora(b) {
+  if (!b.length) return "<p class='vacio'>Sin eventos registrados.</p>";
+  return `<div class="tabla-wrap"><table><tr><th>ID</th><th>Torneo</th><th>Evento</th><th>Detalle</th><th>Fecha</th></tr>` +
+    b.map(x => `<tr><td>${x.id_bitacora}</td><td>${esc(x.torneo)}</td><td>${badge(x.evento)}</td><td>${esc(x.detalle)}</td><td>${esc(x.fecha)}</td></tr>`).join("") + "</table></div>";
+}
+
+/* ---------------------------------------------------------------- acciones sobre torneos y equipos */
+async function hacer(fn, ok, id, sub) {
+  try { await fn(); toast(ok); await verTorneo(id, sub || subActual); }
+  catch (e) { toast(e.message, false); }
+}
+const unirse = id => hacer(() => api("POST", `/torneos/${id}/unirse`, {}), "Te inscribiste al torneo", id);
+const crearEquipo = id => hacer(() => api("POST", `/torneos/${id}/unirse`, {
+  nombre_equipo: $("#eq-nombre").value,
+  integrantes: $("#eq-int").value.split(",").map(s => s.trim()).filter(Boolean)}), "Equipo inscrito", id);
+const retirarse = id => confirm("¿Confirmas retirar tu inscripción (o disolver tu equipo)?") &&
+  hacer(() => api("DELETE", `/torneos/${id}/inscripcion`), "Inscripción retirada", id);
+const iniciar = id => confirm("¿Iniciar el torneo? Se sortearán las llaves y se cerrarán las inscripciones.") &&
+  hacer(() => api("POST", `/torneos/${id}/iniciar`), "Torneo iniciado: llaves generadas", id, "llaves");
+const renombrarTorneo = id => hacer(() => api("PUT", `/torneos/${id}`, {nombre: $("#t-nombre").value}), "Torneo renombrado", id);
+async function eliminarTorneo(id) {
+  if (!confirm("¿Eliminar el torneo y todas sus inscripciones?")) return;
+  try { await api("DELETE", `/torneos/${id}`); toast("Torneo eliminado"); irA("mis"); } catch (e) { toast(e.message, false); }
+}
+const resultado = (idEnf, idT) => hacer(() => api("POST", `/enfrentamientos/${idEnf}/resultado`,
+  {puntos1: +$(`#r1-${idEnf}`).value, puntos2: +$(`#r2-${idEnf}`).value}), "Resultado registrado: el ganador avanzó", idT, "llaves");
+const unirseEquipo = (idEq, idT) => hacer(() => api("POST", `/equipos/${idEq}/miembros`, {}), "Te uniste al equipo", idT);
+const agregarMiembro = (idEq, idT) => hacer(() => api("POST", `/equipos/${idEq}/miembros`, {identificador: $(`#am-${idEq}`).value}), "Integrante agregado", idT);
+const quitarMiembro = (idEq, idU, idT) => hacer(() => api("DELETE", `/equipos/${idEq}/miembros/${idU}`), "Integrante retirado", idT);
+const renombrarEquipo = (idEq, idT) => hacer(() => api("PUT", `/equipos/${idEq}`, {nombre: $(`#rn-${idEq}`).value}), "Equipo renombrado", idT);
+
+/* ---------------------------------------------------------------- usuarios (CRUD) */
+async function tabUsuarios() {
+  const me = await api("GET", "/auth/me");
+  $("#vista").innerHTML = `<h2>Usuarios</h2>
+    <div class="tarjeta"><h3>Mi perfil</h3>
+      <form class="form" onsubmit="guardarPerfil(event)">
+        <label>Nombre<input id="u-nombre" value="${esc(me.nombre)}" minlength="2"></label>
+        <label>Correo<input id="u-email" type="email" value="${esc(me.email)}"></label>
+        <label>Usuario<input value="${esc(me.username)}" disabled></label>
+        <label>Nueva contraseña (opcional)<input id="u-pw" type="password" minlength="6" autocomplete="new-password"></label>
+        <div class="barra"><button class="btn">Guardar cambios</button>
+        <button type="button" class="btn rojo" onclick="eliminarCuenta()">Eliminar mi cuenta</button></div>
+      </form></div>
+    <h3>Directorio de usuarios</h3>
+    <input id="u-q" placeholder="Buscar por nombre o usuario..." oninput="listarUsuarios()" style="min-width:260px">
+    <div id="u-lista"></div><div id="u-det"></div>`;
+  listarUsuarios();
+}
+async function listarUsuarios() {
+  try {
+    const us = await api("GET", "/usuarios?" + new URLSearchParams({q: $("#u-q").value}));
+    $("#u-lista").innerHTML = `<div class="tabla-wrap"><table><tr><th>ID</th><th>Nombre</th><th>Usuario</th><th>Registro</th><th></th></tr>` +
+      us.map(u => `<tr><td>${u.id_usuario}</td><td>${esc(u.nombre)}</td><td>@${esc(u.username)}</td><td>${esc(u.fecha_registro)}</td>
+      <td><button class="btn peq" onclick="verUsuario(${u.id_usuario})">Ver perfil</button></td></tr>`).join("") + "</table></div>";
+  } catch (e) { toast(e.message, false); }
+}
+async function verUsuario(id) {
+  try {
+    const u = await api("GET", `/usuarios/${id}`);
+    $("#u-det").innerHTML = `<div class="tarjeta"><h3>${esc(u.nombre)} <small>@${esc(u.username)}</small></h3>
+      <p>Miembro desde ${esc(u.fecha_registro)} · Torneos creados: <b>${u.torneos_creados}</b> · Participaciones: <b>${u.participaciones}</b></p></div>`;
+  } catch (e) { toast(e.message, false); }
+}
+async function guardarPerfil(e) {
+  e.preventDefault();
+  const b = {nombre: $("#u-nombre").value, email: $("#u-email").value};
+  if ($("#u-pw").value) b.password = $("#u-pw").value;
+  try {
+    await api("PUT", "/usuarios/me", b); user = await api("GET", "/auth/me"); pintarQuien();
+    toast("Perfil actualizado"); $("#u-pw").value = "";
+  } catch (err) { toast(err.message, false); }
+}
+async function eliminarCuenta() {
+  if (!confirm("¿Eliminar tu cuenta definitivamente?")) return;
+  try { await api("DELETE", "/usuarios/me"); toast("Cuenta eliminada"); logout(); } catch (e) { toast(e.message, false); }
+}
+
+/* ---------------------------------------------------------------- funciones almacenadas */
+async function llamarFn(url, params, out) {
+  try { $("#" + out).textContent = JSON.stringify(await api("GET", url + "?" + new URLSearchParams(params)), null, 2); }
+  catch (e) { $("#" + out).textContent = "Error: " + e.message; }
+}
+async function tabFunciones() {
+  $("#vista").innerHTML = `<h2>Funciones almacenadas de MySQL</h2>
+    <div class="grid-cards">
+      <div class="tarjeta"><h4>fn_max_valido(n)</h4><small>¿Es un cupo permitido (8, 16 o 32)?</small>
+        <div class="barra"><input id="fa-n" type="number" value="16" style="width:90px">
+        <button class="btn peq" onclick="llamarFn('/funciones/max-valido',{n:$('#fa-n').value},'fa-out')">Ejecutar</button></div><pre id="fa-out"></pre></div>
+      <div class="tarjeta"><h4>fn_total_rondas(n)</h4><small>Número de rondas del cuadro.</small>
+        <div class="barra"><input id="fb-n" type="number" value="16" style="width:90px">
+        <button class="btn peq" onclick="llamarFn('/funciones/total-rondas',{n:$('#fb-n').value},'fb-out')">Ejecutar</button></div><pre id="fb-out"></pre></div>
+      <div class="tarjeta"><h4>fn_nombre_ronda(participantes)</h4><small>Nombre de la fase según cuántos quedan.</small>
+        <div class="barra"><input id="fc-n" type="number" value="8" style="width:90px">
+        <button class="btn peq" onclick="llamarFn('/funciones/nombre-ronda',{participantes:$('#fc-n').value},'fc-out')">Ejecutar</button></div><pre id="fc-out"></pre></div>
+      <div class="tarjeta"><h4>fn_resolver_ganador(...)</h4><small>Simula quién avanzaría (aplica el desempate del torneo).</small>
+        <div class="barra"><input id="fd-t" type="number" placeholder="id torneo" style="width:100px">
+        <input id="fd-1" type="number" placeholder="id part. 1" style="width:100px"><input id="fd-2" type="number" placeholder="id part. 2" style="width:100px">
+        <input id="fd-p1" type="number" min="0" value="2" style="width:70px"><input id="fd-p2" type="number" min="0" value="2" style="width:70px">
+        <button class="btn peq" onclick="llamarFn('/funciones/resolver-ganador',{id_torneo:$('#fd-t').value,id1:$('#fd-1').value,id2:$('#fd-2').value,pts1:$('#fd-p1').value,pts2:$('#fd-p2').value},'fd-out')">Ejecutar</button></div>
+        <small>Los ids de participante están en la pestaña "Participantes" del torneo.</small><pre id="fd-out"></pre></div>
+    </div>`;
+}
+
+/* ---------------------------------------------------------------- auditoría (triggers) */
+async function tabAuditoria() {
+  $("#vista").innerHTML = `<h2>Bitácora de auditoría</h2>
+    <p class="nota">Eventos generados automáticamente por el trigger <code>trg_torneo_au_bitacora</code> en cada cambio de estado.</p>
+    <div class="barra"><input id="a-t" type="number" placeholder="Filtrar por ID de torneo" style="width:200px">
+    <button class="btn peq" onclick="cargarAuditoria()">Filtrar</button></div><div id="a-lista"></div>`;
+  cargarAuditoria();
+}
+async function cargarAuditoria() {
+  try {
+    const t = $("#a-t").value;
+    $("#a-lista").innerHTML = tablaBitacora(await api("GET", "/bitacora" + (t ? "?id_torneo=" + t : "")));
+  } catch (e) { toast(e.message, false); }
+}
+
+/* ---------------------------------------------------------------- arranque */
+(async function init() {
+  if (token) {
+    try { await entrar(token); return; } catch (e) { logout(); }
+  }
+  $("#auth").hidden = false;
+})();
 </script>
 </body>
 </html>

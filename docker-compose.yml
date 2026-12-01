@@ -2,6 +2,8 @@ services:
   db:
     image: mysql:8.0
     container_name: torneos_db
+    restart: unless-stopped          # se reinicia solo, salvo que tú lo detengas
+    stop_grace_period: 30s           # da tiempo a MySQL para cerrar y escribir a disco
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     environment:
       MYSQL_ROOT_PASSWORD: rootpass
@@ -10,11 +12,9 @@ services:
       MYSQL_PASSWORD: torneos_pass
       TZ: America/Bogota
     volumes:
-      - db_data:/var/lib/mysql
-      - ./sql:/docker-entrypoint-initdb.d:ro   # 01..06 se ejecutan en orden la primera vez
+      - db_data:/var/lib/mysql                 # PERSISTENCIA de todos los datos
+      - ./sql:/docker-entrypoint-initdb.d:ro   # solo se ejecuta si el volumen está vacío
     healthcheck:
-      # -h 127.0.0.1 fuerza TCP: durante la inicialización MySQL corre sin red,
-      # así "healthy" significa que los scripts SQL ya terminaron.
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 5s
       timeout: 5s
@@ -26,6 +26,7 @@ services:
   app:
     build: ./app
     container_name: torneos_app
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy

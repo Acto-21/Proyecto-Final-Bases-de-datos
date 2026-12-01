@@ -9,15 +9,16 @@ DELIMITER $$
 -- 1) Crear torneo (parametrizable por deporte)
 -- ---------------------------------------------------
 CREATE PROCEDURE sp_crear_torneo(
-    IN  p_nombre    VARCHAR(100),
-    IN  p_deporte   VARCHAR(60),
-    IN  p_modalidad VARCHAR(10),
-    IN  p_max       INT,
-    IN  p_pv        INT,
-    IN  p_pe        INT,
-    IN  p_criterio  VARCHAR(20),
-    IN  p_id_creador INT,
-    OUT p_id_torneo INT)
+    IN  p_nombre          VARCHAR(100),
+    IN  p_deporte         VARCHAR(60),
+    IN  p_modalidad       VARCHAR(10),
+    IN  p_max             INT,
+    IN  p_max_integrantes INT,
+    IN  p_pv              INT,
+    IN  p_pe              INT,
+    IN  p_criterio        VARCHAR(20),
+    IN  p_id_creador      INT,
+    OUT p_id_torneo       INT)
 BEGIN
     DECLARE v_id_deporte INT;
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
@@ -29,6 +30,9 @@ BEGIN
     IF fn_max_valido(p_max) = 0 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'max_participantes debe ser 8, 16 o 32';
     END IF;
+    IF p_max_integrantes < 1 OR p_max_integrantes > 15 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'max_integrantes debe estar entre 1 y 15';
+    END IF;
     IF NOT EXISTS (SELECT 1 FROM usuario WHERE id_usuario = p_id_creador) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El usuario creador no existe';
     END IF;
@@ -38,8 +42,9 @@ BEGIN
         SELECT id_deporte INTO v_id_deporte FROM deporte WHERE nombre = TRIM(p_deporte);
 
         INSERT INTO torneo(nombre, id_deporte, id_creador, modalidad, max_participantes,
-                           puntos_victoria, puntos_empate, criterio_desempate)
-        VALUES (p_nombre, v_id_deporte, p_id_creador, p_modalidad, p_max, p_pv, p_pe, p_criterio);
+                           max_integrantes, puntos_victoria, puntos_empate, criterio_desempate)
+        VALUES (p_nombre, v_id_deporte, p_id_creador, p_modalidad, p_max,
+                p_max_integrantes, p_pv, p_pe, p_criterio);
         SET p_id_torneo = LAST_INSERT_ID();
     COMMIT;
 END$$
@@ -300,6 +305,147 @@ BEGIN
         DELETE FROM equipo           WHERE id_torneo = p_id_torneo;
         DELETE FROM bitacora_torneo  WHERE id_torneo = p_id_torneo;
         DELETE FROM torneo           WHERE id_torneo = p_id_torneo;
+    COMMIT;
+END$$
+
+-- ---------------------------------------------------
+-- 6) Agregar un integrante a un equipo
+--    (el capitán agrega a cualquiera; un usuario puede unirse a sí mismo)
+-- ---------------------------------------------------
+CREATE PROCEDURE sp_agregar_miembro(
+    IN p_id_equipo      INT,
+    IN p_id_solicitante INT,
+    IN p_id_usuario     INT)
+BEGIN
+    DECLARE v_id_torneo INT;
+    DECLARE v_capitan   INT;
+    DECLARE v_estado    VARCHAR(12);
+    DECLARE v_max       INT;
+    DECLARE v_n         INT;
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    START TRANSACTION;
+        SELECT e.id_torneo, e.id_capitan, t.estado, t.max_integrantes
+          INTO v_id_torneo, v_capitan, v_estado, v_max
+          FROM equipo e JOIN torneo t ON t.id_torneo = e.id_torneo
+         WHERE e.id_equipo = p_id_equipo FOR UPDATE;
+
+        IF v_id_torneo IS NULL THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El equipo no existe';
+        END IF;
+        IF v_estado <> 'ABIERTO' THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El torneo ya no admite cambios en los equipos';
+        END IF;
+        IF p_id_solicitante <> v_capitan AND p_id_solicitante <> p_id_usuario THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Solo el capitán puede agregar a otros usuarios';
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM usuario WHERE id_usuario = p_id_usuario) THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El usuario no existe';
+        END IF;
+        IF EXISTS (SELECT 1 FROM participante
+                    WHERE id_torneo = v_id_torneo AND id_usuario = p_id_usuario)
+           OR EXISTS (SELECT 1 FROM equipo_miembro m JOIN equipo e ON e.id_equipo = m.id_equipo
+                       WHERE e.id_torneo = v_id_torneo AND m.id_usuario = p_id_usuario) THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El usuario ya participa en este torneo';
+        END IF;
+
+        SELECT COUNT(*) INTO v_n FROM equipo_miembro WHERE id_equipo = p_id_equipo;
+        IF v_n >= v_max THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El equipo no tiene cupo disponible';
+        END IF;
+
+        INSERT INTO equipo_miembro(id_equipo, id_usuario) VALUES (p_id_equipo, p_id_usuario);
+    COMMIT;
+END$$
+
+-- ---------------------------------------------------
+-- 7) Quitar un integrante (el capitán quita a otros; cada quien puede salir)
+-- ---------------------------------------------------
+CREATE PROCEDURE sp_quitar_miembro(
+    IN p_id_equipo      INT,
+    IN p_id_solicitante INT,
+    IN p_id_usuario     INT)
+BEGIN
+    DECLARE v_capitan INT;
+    DECLARE v_estado  VARCHAR(12);
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    START TRANSACTION;
+        SELECT e.id_capitan, t.estado INTO v_capitan, v_estado
+          FROM equipo e JOIN torneo t ON t.id_torneo = e.id_torneo
+         WHERE e.id_equipo = p_id_equipo FOR UPDATE;
+
+        IF v_capitan IS NULL THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El equipo no existe';
+        END IF;
+        IF v_estado <> 'ABIERTO' THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El torneo ya no admite cambios en los equipos';
+        END IF;
+        IF p_id_usuario = v_capitan THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El capitán no puede salir: debe disolver el equipo';
+        END IF;
+        IF p_id_solicitante <> v_capitan AND p_id_solicitante <> p_id_usuario THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No tienes permiso para quitar a este integrante';
+        END IF;
+
+        DELETE FROM equipo_miembro WHERE id_equipo = p_id_equipo AND id_usuario = p_id_usuario;
+        IF ROW_COUNT() = 0 THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El usuario no pertenece al equipo';
+        END IF;
+    COMMIT;
+END$$
+
+-- ---------------------------------------------------
+-- 8) Retirar la inscripción (individual) o disolver el equipo (capitán)
+-- ---------------------------------------------------
+CREATE PROCEDURE sp_retirar_inscripcion(
+    IN p_id_torneo  INT,
+    IN p_id_usuario INT)
+BEGIN
+    DECLARE v_estado    VARCHAR(12);
+    DECLARE v_modalidad VARCHAR(10);
+    DECLARE v_id_equipo INT;
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    START TRANSACTION;
+        SELECT estado, modalidad INTO v_estado, v_modalidad
+          FROM torneo WHERE id_torneo = p_id_torneo FOR UPDATE;
+
+        IF v_estado IS NULL THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El torneo no existe';
+        END IF;
+        IF v_estado <> 'ABIERTO' THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Solo puedes retirarte mientras el torneo está abierto';
+        END IF;
+
+        IF v_modalidad = 'INDIVIDUAL' THEN
+            DELETE FROM participante WHERE id_torneo = p_id_torneo AND id_usuario = p_id_usuario;
+            IF ROW_COUNT() = 0 THEN
+                SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No estás inscrito en este torneo';
+            END IF;
+        ELSE
+            SET v_id_equipo = (SELECT id_equipo FROM equipo
+                                WHERE id_torneo = p_id_torneo AND id_capitan = p_id_usuario LIMIT 1);
+            IF v_id_equipo IS NULL THEN
+                SIGNAL SQLSTATE '45000'
+                    SET MESSAGE_TEXT = 'Solo el capitán puede retirar al equipo (los demás usan "salir del equipo")';
+            END IF;
+            DELETE FROM participante    WHERE id_equipo = v_id_equipo;
+            DELETE FROM equipo_miembro  WHERE id_equipo = v_id_equipo;
+            DELETE FROM equipo          WHERE id_equipo = v_id_equipo;
+        END IF;
     COMMIT;
 END$$
 

@@ -1,9 +1,15 @@
 SET NAMES utf8mb4;
+
+-- =====================================================
+-- 01_schema.sql  ·  Modelo relacional (3FN)
+-- =====================================================
+
 CREATE TABLE usuario (
     id_usuario     INT AUTO_INCREMENT PRIMARY KEY,
     nombre         VARCHAR(80)  NOT NULL,
+    username       VARCHAR(30)  NOT NULL UNIQUE,
     email          VARCHAR(120) NOT NULL UNIQUE,
-    password_hash  VARCHAR(200) NOT NULL,
+    password_hash  VARCHAR(200) NOT NULL,      -- contraseña cifrada: salt$sha256(salt+password)
     fecha_registro DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
@@ -19,6 +25,7 @@ CREATE TABLE torneo (
     id_creador         INT NOT NULL,
     modalidad          ENUM('INDIVIDUAL','EQUIPO') NOT NULL,
     max_participantes  INT NOT NULL,
+    max_integrantes    INT NOT NULL DEFAULT 1,   -- tamaño máximo de cada equipo (1 en individual)
     puntos_victoria    INT NOT NULL DEFAULT 3,
     puntos_empate      INT NOT NULL DEFAULT 1,
     criterio_desempate ENUM('SORTEO','PUNTOS_ACUMULADOS','SEMILLA') NOT NULL DEFAULT 'SORTEO',
@@ -26,6 +33,7 @@ CREATE TABLE torneo (
     id_campeon         INT NULL,
     fecha_creacion     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT ck_torneo_max    CHECK (max_participantes IN (8,16,32)),
+    CONSTRAINT ck_torneo_integ  CHECK (max_integrantes BETWEEN 1 AND 15),
     CONSTRAINT ck_torneo_puntos CHECK (puntos_victoria >= 0 AND puntos_empate >= 0),
     CONSTRAINT fk_torneo_deporte FOREIGN KEY (id_deporte) REFERENCES deporte(id_deporte),
     CONSTRAINT fk_torneo_creador FOREIGN KEY (id_creador) REFERENCES usuario(id_usuario)
@@ -111,5 +119,3 @@ CREATE TABLE bitacora_torneo (
     fecha       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_bit_torneo FOREIGN KEY (id_torneo) REFERENCES torneo(id_torneo)
 ) ENGINE=InnoDB;
-
-

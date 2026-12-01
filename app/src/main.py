@@ -9,12 +9,14 @@ from src.database import fetch_one
 
 app = FastAPI(
     title="Plataforma de Torneos Eliminatorios",
-    version="1.0.0",
+    version="2.0.0",
     description="Torneos parametrizables por deporte (individual o por equipos). "
-                "Toda la lógica de negocio vive en MySQL (procedimientos, funciones, triggers y vistas).",
+                "Toda la lógica de negocio vive en MySQL (procedimientos, funciones, triggers y vistas). "
+                "La interfaz web en / cubre todas las operaciones de esta API.",
 )
 
 app.include_router(routes_auth.router)
+app.include_router(routes_auth.usuarios)
 app.include_router(routes_torneos.router)
 
 STATIC = Path(__file__).parent / "static"
@@ -22,7 +24,7 @@ STATIC = Path(__file__).parent / "static"
 
 @app.get("/", include_in_schema=False)
 def home():
-    return FileResponse(STATIC / "index.html")
+    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/health", tags=["Sistema"], summary="Verifica la conexión API ↔ MySQL")
