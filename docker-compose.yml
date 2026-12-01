@@ -1,0 +1,48 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: torneos_db
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: torneos_db
+      MYSQL_USER: torneos_user
+      MYSQL_PASSWORD: torneos_pass
+      TZ: America/Bogota
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./sql:/docker-entrypoint-initdb.d:ro   # 01..06 se ejecutan en orden la primera vez
+    healthcheck:
+      # -h 127.0.0.1 fuerza TCP: durante la inicialización MySQL corre sin red,
+      # así "healthy" significa que los scripts SQL ya terminaron.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    networks:
+      - torneos_net
+
+  app:
+    build: ./app
+    container_name: torneos_app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: torneos_db
+      DB_USER: torneos_user
+      DB_PASSWORD: torneos_pass
+      JWT_SECRET: cambia-esta-clave-en-produccion
+    ports:
+      - "8000:8000"
+    networks:
+      - torneos_net
+
+volumes:
+  db_data:
+
+networks:
+  torneos_net:

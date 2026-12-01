@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torneos</title>
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;background:#f4f6fb;color:#1c2333}
+  header{background:#1f3a8a;color:#fff;padding:1rem 2rem;display:flex;justify-content:space-between;align-items:center}
+  header a{color:#fde68a}
+  main{padding:1.5rem 2rem}
+  table{border-collapse:collapse;width:100%;background:#fff;border-radius:8px;overflow:hidden}
+  th,td{padding:.5rem .75rem;border-bottom:1px solid #e5e7eb;text-align:left;font-size:.9rem}
+  th{background:#e0e7ff}
+  tr.fila{cursor:pointer} tr.fila:hover{background:#eef2ff}
+  .badge{padding:.1rem .5rem;border-radius:999px;font-size:.75rem;color:#fff}
+  .ABIERTO{background:#059669}.EN_CURSO{background:#d97706}.FINALIZADO{background:#4b5563}
+  .llaves{display:flex;gap:1.5rem;overflow-x:auto;padding:1rem 0}
+  .ronda{min-width:230px}
+  .ronda h3{margin:.2rem 0 .6rem;font-size:.95rem;text-align:center}
+  .partido{background:#fff;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:.8rem;padding:.4rem .6rem;font-size:.85rem}
+  .linea{display:flex;justify-content:space-between;padding:.15rem 0}
+  .gana{font-weight:700;color:#047857}
+  .vacio{color:#94a3b8;font-style:italic}
+  h2{margin-top:2rem}
+</style>
+</head>
+<body>
+<header><h1>🏆 Plataforma de Torneos</h1><a href="/docs">Swagger /docs →</a></header>
+<main>
+  <h2>Torneos</h2>
+  <table id="tabla"></table>
+  <div id="detalle"></div>
+</main>
+<script>
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const get = async u => (await fetch(u)).json();
+
+async function cargarLista() {
+  const ts = await get("/torneos");
+  document.getElementById("tabla").innerHTML =
+    "<tr><th>ID</th><th>Torneo</th><th>Deporte</th><th>Modalidad</th><th>Inscritos</th><th>Estado</th><th>Campeón</th></tr>" +
+    ts.map(t => `<tr class="fila" onclick="ver(${t.id_torneo})">
+      <td>${t.id_torneo}</td><td>${esc(t.nombre)}</td><td>${esc(t.deporte)}</td><td>${t.modalidad}</td>
+      <td>${t.inscritos}/${t.max_participantes}</td>
+      <td><span class="badge ${t.estado}">${t.estado}</span></td><td>${esc(t.campeon) || "—"}</td></tr>`).join("");
+}
+
+function linea(nombre, pts, gano) {
+  return `<div class="linea ${gano ? "gana" : ""}"><span class="${nombre ? "" : "vacio"}">${esc(nombre) || "por definir"}</span><span>${pts ?? ""}</span></div>`;
+}
+
+async function ver(id) {
+  const [l, p] = await Promise.all([get(`/torneos/${id}/llaves`), get(`/torneos/${id}/posiciones`)]);
+  let h = `<h2>${esc(l.torneo.nombre)} · ${esc(l.torneo.deporte)} <span class="badge ${l.torneo.estado}">${l.torneo.estado}</span></h2>`;
+  if (!l.rondas.length) h += "<p>El torneo aún no inicia: no hay llaves todavía.</p>";
+  h += '<div class="llaves">' + l.rondas.map(r => `<div class="ronda"><h3>${esc(r.fase)}</h3>` +
+    r.enfrentamientos.map(e => `<div class="partido">
+      ${linea(e.participante1, e.puntos1, e.id_ganador && e.id_ganador === e.id_part1)}
+      ${linea(e.participante2, e.puntos2, e.id_ganador && e.id_ganador === e.id_part2)}
+      <small>#${e.id_enfrentamiento} · ${e.estado}</small></div>`).join("") + "</div>").join("") + "</div>";
+  h += "<h2>Posiciones</h2><table><tr><th>Participante</th><th>Puntos</th><th>V</th><th>D</th><th>Ronda alcanzada</th><th>Estado</th></tr>" +
+    p.map(x => `<tr><td>${esc(x.nombre)}</td><td>${x.puntos_acumulados}</td><td>${x.victorias}</td><td>${x.derrotas}</td><td>${x.ronda_alcanzada}</td><td>${x.estado}</td></tr>`).join("") + "</table>";
+  document.getElementById("detalle").innerHTML = h;
+  document.getElementById("detalle").scrollIntoView({behavior: "smooth"});
+}
+cargarLista();
+</script>
+</body>
+</html>
